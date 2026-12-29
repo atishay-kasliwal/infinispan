@@ -1,6 +1,8 @@
 package org.infinispan.tasks;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.Collection;
@@ -23,9 +25,10 @@ import org.infinispan.test.fwk.TestCacheManagerFactory;
 import org.infinispan.util.logging.events.EventLogCategory;
 import org.infinispan.util.logging.events.EventLogLevel;
 import org.infinispan.util.logging.events.EventLogManager;
-import org.testng.annotations.Test;
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
 
-@Test(testName = "tasks.TaskManagerTest", groups = "functional")
+@Tag("functional")
 public class TaskManagerTest extends SingleCacheManagerTest {
 
    protected TaskManagerImpl taskManager;
@@ -48,15 +51,14 @@ public class TaskManagerTest extends SingleCacheManagerTest {
       gcr.getComponent(EventLogManager.class).replaceEventLogger(memoryLogger);
    }
 
-   @Test(expectedExceptions = IllegalArgumentException.class)
-   public void testUnhandledTask() throws Throwable {
-      try {
-         CompletionStages.join(taskManager.runTask("UnhandledTask", new TaskContext()));
-      } catch (CompletionException e) {
-         throw CompletableFutures.extractException(e);
-      }
+   @Test
+   public void testUnhandledTask() {
+      CompletionException e = assertThrows(CompletionException.class,
+            () -> CompletionStages.join(taskManager.runTask("UnhandledTask", new TaskContext())));
+      assertInstanceOf(IllegalArgumentException.class, CompletableFutures.extractException(e));
    }
 
+   @Test
    public void testStoredEngines() {
       Collection<TaskEngine> engines = taskManager.getEngines();
       assertEquals(1, engines.size());
@@ -64,6 +66,7 @@ public class TaskManagerTest extends SingleCacheManagerTest {
       assertEquals(taskEngine.getName(), engines.iterator().next().getName());
    }
 
+   @Test
    public void testRunTask() {
       memoryLogger.reset();
       CompletionStage<String> okTask = taskManager.<String>runTask(DummyTaskTypes.SUCCESSFUL_TASK.name(), new TaskContext().logEvent(true));

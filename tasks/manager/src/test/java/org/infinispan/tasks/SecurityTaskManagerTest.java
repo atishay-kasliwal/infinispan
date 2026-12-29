@@ -22,15 +22,16 @@ import org.infinispan.tasks.manager.impl.TaskManagerImpl;
 import org.infinispan.test.SingleCacheManagerTest;
 import org.infinispan.test.TestingUtil;
 import org.infinispan.test.fwk.TestCacheManagerFactory;
-import org.testng.annotations.DataProvider;
-import org.testng.annotations.Test;
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 
 /**
  * Tests verifying the tasks execution with cache security settings.
  *
  * @author amanukya
  */
-@Test(groups = "functional", testName = "tasks.SecurityTaskManagerTest")
+@Tag("functional")
 public class SecurityTaskManagerTest extends SingleCacheManagerTest {
 
    static final Subject ADMIN = TestingUtil.makeSubject("admin", "admin");
@@ -77,7 +78,8 @@ public class SecurityTaskManagerTest extends SingleCacheManagerTest {
       Security.doAs(ADMIN, () -> cacheManager.getCache().clear());
    }
 
-   @Test(dataProvider = "principalProvider")
+   @ParameterizedTest
+   @MethodSource("providePrincipals")
    public void testTaskExecutionWithAuthorization(String principal, Subject subject) {
       Security.doAs(subject, () -> {
          CompletableFuture<Object> slowTask = taskManager.runTask(DummyTaskEngine.DummyTaskTypes.SLOW_TASK.name(), new TaskContext())
@@ -101,7 +103,6 @@ public class SecurityTaskManagerTest extends SingleCacheManagerTest {
       });
    }
 
-   @DataProvider(name = "principalProvider")
    private static Object[][] providePrincipals() {
       return new Object[][]{{"admin", ADMIN}, {"hacker", HACKER}};
    }
