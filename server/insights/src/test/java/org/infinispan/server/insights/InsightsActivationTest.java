@@ -18,14 +18,14 @@ import org.infinispan.persistence.dummy.DummyInMemoryStoreConfigurationBuilder;
 import org.infinispan.server.insights.config.InsightsActivation;
 import org.infinispan.test.AbstractInfinispanTest;
 import org.infinispan.test.fwk.TestCacheManagerFactory;
-import org.testng.ITestContext;
-import org.testng.annotations.AfterClass;
-import org.testng.annotations.DataProvider;
-import org.testng.annotations.Test;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import com.redhat.insights.reports.InsightsReport;
 
-@Test(groups = "functional", testName = "server.insights.InsightsActivationTest")
+@Tag("functional")
 public class InsightsActivationTest extends AbstractInfinispanTest {
 
    private static final String RHEL_MACHINE_ID_FILE_PATH
@@ -35,7 +35,8 @@ public class InsightsActivationTest extends AbstractInfinispanTest {
    private static final String OPT_OUT
          = InfinispanInsightsConfiguration.ENV_OPT_OUT.toLowerCase().replace('_', '.');
 
-   @Test(dataProvider = "optOut")
+   @ParameterizedTest
+   @ValueSource(booleans = {true, false})
    public void enabled(boolean optOut) throws Exception {
       Path tmpDir = Paths.get(System.getProperty("java.io.tmpdir"), "blablabla");
       Files.createDirectories(tmpDir);
@@ -68,7 +69,8 @@ public class InsightsActivationTest extends AbstractInfinispanTest {
       }
    }
 
-   @Test(dataProvider = "optOut")
+   @ParameterizedTest
+   @ValueSource(booleans = {true, false})
    public void locallyEnabled(boolean optOut) throws Exception {
       System.setProperty(InsightsModule.REDHAT_INSIGHTS_ACTIVATION_PROPERTY_NAME, InsightsActivation.LOCAL.name());
       System.setProperty(OPT_OUT, optOut + "");
@@ -95,7 +97,8 @@ public class InsightsActivationTest extends AbstractInfinispanTest {
       }
    }
 
-   @Test(dataProvider = "optOut")
+   @ParameterizedTest
+   @ValueSource(booleans = {true, false})
    public void notEnabled(boolean optOut) throws Exception {
       System.setProperty(InsightsModule.REDHAT_INSIGHTS_ACTIVATION_PROPERTY_NAME, InsightsActivation.DISABLED.name());
       System.setProperty(OPT_OUT, optOut + "");
@@ -107,15 +110,10 @@ public class InsightsActivationTest extends AbstractInfinispanTest {
       }
    }
 
-   @DataProvider(name = "optOut")
-   public Object[][] optOutOptions() {
-      return new Object[][]{{true}, {false}};
-   }
-
-   @AfterClass(alwaysRun = true)
+   @AfterAll
    @Override
-   protected void testClassFinished(ITestContext context) {
+   protected void testClassFinished() {
       System.clearProperty(InsightsModule.REDHAT_INSIGHTS_ACTIVATION_PROPERTY_NAME);
-      super.testClassFinished(context);
+      super.testClassFinished();
    }
 }
