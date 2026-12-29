@@ -4,16 +4,18 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import org.jboss.weld.environment.se.Weld;
 import org.jboss.weld.environment.se.WeldContainer;
-import org.testng.annotations.Test;
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
 
 /**
  * Tests Weld integration in standalone (desktop) app.
  *
  * @author Sebastian Laskawiec
  */
-@Test(groups="functional", testName="cdi.test.weld.WeldStandaloneTest")
+@Tag("functional")
 public class WeldStandaloneTest {
 
+   @Test
    public void testWeldStandaloneInitialisation() {
       WeldContainer weld = null;
       try {
