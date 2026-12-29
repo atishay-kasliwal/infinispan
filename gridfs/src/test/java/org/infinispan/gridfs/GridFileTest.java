@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.ByteArrayOutputStream;
@@ -30,10 +31,11 @@ import org.infinispan.configuration.cache.ConfigurationBuilder;
 import org.infinispan.manager.EmbeddedCacheManager;
 import org.infinispan.test.SingleCacheManagerTest;
 import org.infinispan.test.fwk.TestCacheManagerFactory;
-import org.testng.annotations.BeforeMethod;
-import org.testng.annotations.Test;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
 
-@Test(testName = "io.GridFileTest", groups = "functional")
+@Tag("functional")
 public class GridFileTest extends SingleCacheManagerTest {
 
    private Cache<String, byte[]> dataCache;
@@ -49,13 +51,14 @@ public class GridFileTest extends SingleCacheManagerTest {
       return cacheManager;
    }
 
-   @BeforeMethod
+   @BeforeEach
    protected void setUp() {
       dataCache = cacheManager.getCache("data");
       metadataCache = cacheManager.getCache("metadata");
       fs = new GridFilesystem(dataCache, metadataCache);
    }
 
+   @Test
    public void testGridFS() throws IOException {
       File gridDir = fs.getFile("/test");
       assertTrue(gridDir.mkdirs());
@@ -63,6 +66,7 @@ public class GridFileTest extends SingleCacheManagerTest {
       assertTrue(gridFile.createNewFile());
    }
 
+   @Test
    public void testGetFile() {
       assertEquals("file.txt", fs.getFile("file.txt").getPath());
       assertEquals("/file.txt", fs.getFile("/file.txt").getPath());
@@ -79,18 +83,20 @@ public class GridFileTest extends SingleCacheManagerTest {
       assertEquals("myDir/file.txt", fs.getFile(dir, "file.txt").getPath());
    }
 
+   @Test
    public void testCreateNewFile() throws IOException {
       File file = fs.getFile("file.txt");
       assertTrue(file.createNewFile());   // file should be created successfully
       assertFalse(file.createNewFile());  // file should not be created, because it already exists
    }
 
-   @Test(expectedExceptions = IOException.class)
+   @Test
    public void testCreateNewFileInNonExistentDir() throws IOException {
       File file = fs.getFile("nonExistent/file.txt");
-      file.createNewFile();
+      assertThrows(IOException.class, () -> file.createNewFile());
    }
 
+   @Test
    public void testNonExistentFileIsNeitherFileNorDirectory() {
       File file = fs.getFile("nonExistentFile.txt");
       assertFalse(file.exists());
@@ -98,6 +104,7 @@ public class GridFileTest extends SingleCacheManagerTest {
       assertFalse(file.isDirectory());
    }
 
+   @Test
    public void testMkdir() throws IOException {
       assertFalse(mkdir(""));
       assertFalse(mkdir("/"));
@@ -115,6 +122,7 @@ public class GridFileTest extends SingleCacheManagerTest {
       return fs.getFile(pathname).mkdir();
    }
 
+   @Test
    public void testMkdirs() throws IOException {
       assertFalse(mkdirs(""));
       assertFalse(mkdirs("/"));
@@ -132,6 +140,7 @@ public class GridFileTest extends SingleCacheManagerTest {
       return fs.getFile(pathname).mkdirs();
    }
 
+   @Test
    public void testGetParent() {
       File file = fs.getFile("file.txt");
       assertNull(file.getParent());
@@ -143,6 +152,7 @@ public class GridFileTest extends SingleCacheManagerTest {
       assertEquals("/parentdir/subdir", file.getParent());
    }
 
+   @Test
    public void testGetParentFile() {
       File file = fs.getFile("file.txt");
       assertNull(file.getParentFile());
@@ -153,28 +163,28 @@ public class GridFileTest extends SingleCacheManagerTest {
       assertEquals("/parentdir", parentDir.getPath());
    }
 
-   @Test(expectedExceptions = FileNotFoundException.class)
+   @Test
    public void testWritingToDirectoryThrowsException1() throws IOException {
       GridFile dir = (GridFile) createDir();
-      fs.getOutput(dir);  // should throw exception
+      assertThrows(FileNotFoundException.class, () -> fs.getOutput(dir));
    }
 
-   @Test(expectedExceptions = FileNotFoundException.class)
+   @Test
    public void testWritingToDirectoryThrowsException2() throws IOException {
       File dir = createDir();
-      fs.getOutput(dir.getPath());  // should throw exception
+      assertThrows(FileNotFoundException.class, () -> fs.getOutput(dir.getPath()));
    }
 
-   @Test(expectedExceptions = FileNotFoundException.class)
+   @Test
    public void testReadingFromDirectoryThrowsException1() throws IOException {
       File dir = createDir();
-      fs.getInput(dir);  // should throw exception
+      assertThrows(FileNotFoundException.class, () -> fs.getInput(dir));
    }
 
-   @Test(expectedExceptions = FileNotFoundException.class)
+   @Test
    public void testReadingFromDirectoryThrowsException2() throws IOException {
       File dir = createDir();
-      fs.getInput(dir.getPath());  // should throw exception
+      assertThrows(FileNotFoundException.class, () -> fs.getInput(dir.getPath()));
    }
 
    private File createDir() {
@@ -188,6 +198,7 @@ public class GridFileTest extends SingleCacheManagerTest {
       return dir;
    }
 
+   @Test
    public void testWriteAcrossMultipleChunksWithNonDefaultChunkSize() throws Exception {
       writeToFile("multipleChunks.txt",
                   "This text spans multiple chunks, because each chunk is only 10 bytes long.",
@@ -197,6 +208,7 @@ public class GridFileTest extends SingleCacheManagerTest {
       assertEquals("This text spans multiple chunks, because each chunk is only 10 bytes long.", text);
    }
 
+   @Test
    public void testWriteAcrossMultipleChunksWithNonDefaultChunkSizeAfterFileIsExplicitlyCreated() throws Exception {
       GridFile file = (GridFile) fs.getFile("multipleChunks.txt", 20);  // chunkSize = 20
       file.createNewFile();
@@ -209,29 +221,34 @@ public class GridFileTest extends SingleCacheManagerTest {
       assertEquals("This text spans multiple chunks, because each chunk is only 20 bytes long.", text);
    }
 
+   @Test
    public void testAppendToFileThatEndsWithFullChunk() throws Exception {
       writeToFile("endsWithFullChunk.txt", "1234" + "5678", 4);  // chunkSize = 4; two chunks will be written; both chunks will be full
       appendToFile("endsWithFullChunk.txt", "", 4);
       assertEquals("12345678", getContents("endsWithFullChunk.txt"));
    }
 
+   @Test
    public void testAppend() throws Exception {
       writeToFile("append.txt", "Hello");
       appendToFile("append.txt", "World");
       assertEquals("HelloWorld", getContents("append.txt"));
    }
 
+   @Test
    public void testAppendWithDifferentChunkSize() throws Exception {
       writeToFile("append.txt", "Hello", 2);   // chunkSize = 2
       appendToFile("append.txt", "World", 5);        // chunkSize = 5
       assertEquals("HelloWorld", getContents("append.txt"));
    }
 
+   @Test
    public void testAppendToEmptyFile() throws Exception {
       appendToFile("empty.txt", "Hello");
       assertEquals("Hello", getContents("empty.txt"));
    }
 
+   @Test
    public void testDeleteRemovesAllChunks() throws Exception {
       assertEquals(0, numberOfChunksInCache());
       assertEquals(0, numberOfMetadataEntries());
@@ -246,11 +263,12 @@ public class GridFileTest extends SingleCacheManagerTest {
       assertEquals(0, numberOfMetadataEntries());
    }
 
-   @Test(expectedExceptions = UnsupportedOperationException.class)
+   @Test
    public void testDeleteOnExit() {
-      fs.getFile("nonsuch.txt").deleteOnExit();
+      assertThrows(UnsupportedOperationException.class, () -> fs.getFile("nonsuch.txt").deleteOnExit());
    }
 
+   @Test
    public void testOverwritingFileDoesNotLeaveExcessChunksInCache() throws Exception {
       assertEquals(0, numberOfChunksInCache());
 
@@ -262,6 +280,7 @@ public class GridFileTest extends SingleCacheManagerTest {
    }
 
     //ISPN-2157
+    @Test
     public void testWriteAndReadNegativeByte() throws Exception {
         String filePath = "negative.dat";
         OutputStream out = fs.getOutput(filePath);
@@ -278,6 +297,7 @@ public class GridFileTest extends SingleCacheManagerTest {
         }
     }
 
+    @Test
     public void testWriteAfterClose() throws Exception {
         String filePath = "test_write_to_closed.dat";
         OutputStream out = fs.getOutput(filePath);
@@ -298,6 +318,7 @@ public class GridFileTest extends SingleCacheManagerTest {
         assertEquals(1, f.length());
     }
 
+    @Test
     public void testMultiClose() throws Exception {
         String filePath = "test_close.dat";
         OutputStream out = fs.getOutput(filePath);
@@ -311,6 +332,7 @@ public class GridFileTest extends SingleCacheManagerTest {
         assertEquals(1, f.length());
     }
 
+    @Test
     public void testCanReadClosed() throws Exception {
         String filePath = "file_read_closed.txt";
         OutputStream out = fs.getOutput(filePath);
@@ -333,6 +355,7 @@ public class GridFileTest extends SingleCacheManagerTest {
         assertNotNull(e);
     }
 
+   @Test
    public void testSkip() throws Exception {
       String filePath = "skip.txt";
       writeToFile(filePath, "abcde" + "fghij" + "klmno" + "pqrst" + "uvwxy" + "z", 5);
@@ -368,6 +391,7 @@ public class GridFileTest extends SingleCacheManagerTest {
    }
 
    @SuppressWarnings("ResultOfMethodCallIgnored")
+   @Test
    public void testAvailable() throws Exception {
       String filePath = "available.txt";
       writeToFile(filePath, "abcde" + "fghij" + "klmno" + "pqrst" + "uvwxy" + "z", 5); // Chunk size should get "upgraded" to 8
@@ -388,6 +412,7 @@ public class GridFileTest extends SingleCacheManagerTest {
       }
    }
 
+   @Test
    public void testLastModified() throws Exception {
       assertEquals(0, fs.getFile("nonExistentFile.txt").lastModified());
 
@@ -408,6 +433,7 @@ public class GridFileTest extends SingleCacheManagerTest {
       assertTrue(file.lastModified() <= time2);
    }
 
+   @Test
    public void testSetLastModified() throws IOException {
       assertFalse(fs.getFile("nonsuch").setLastModified(23));
       File file = createFile("file.txt");
@@ -415,6 +441,7 @@ public class GridFileTest extends SingleCacheManagerTest {
       assertEquals(42, fs.getFile("file.txt").lastModified());
    }
 
+   @Test
    public void testList() throws Exception {
       assertNull(fs.getFile("nonExistentDir").list());
       assertEquals(0, createDir("/emptyDir").list().length);
@@ -426,6 +453,7 @@ public class GridFileTest extends SingleCacheManagerTest {
             asSet("foo1.txt", "foo2.txt", "bar1.txt", "bar2.txt", "fooDir", "barDir"));
    }
 
+   @Test
    public void testListWithFilenameFilter() throws Exception {
       File dir = createDirWithFiles();
       String[] filenames = dir.list(new FooFilenameFilter());
@@ -434,6 +462,7 @@ public class GridFileTest extends SingleCacheManagerTest {
             asSet("foo1.txt", "foo2.txt", "fooDir"));
    }
 
+   @Test
    public void testListFiles() throws Exception {
       assertNull(fs.getFile("nonExistentDir").listFiles());
       assertEquals(0, createDir("/emptyDir").listFiles().length);
@@ -446,6 +475,7 @@ public class GridFileTest extends SingleCacheManagerTest {
                   "/myDir/bar1.txt", "/myDir/bar2.txt", "/myDir/barDir"));
    }
 
+   @Test
    public void testListFilesWhereNonChildPathStartsWithParent() throws Exception {
       File parentDir = createDir("/parentDir");
       assertEquals(0, parentDir.listFiles().length);
@@ -453,6 +483,7 @@ public class GridFileTest extends SingleCacheManagerTest {
       assertEquals(0, parentDir.listFiles().length);
    }
 
+   @Test
    public void testListFilesWithFilenameFilter() throws Exception {
       File dir = createDirWithFiles();
       FooFilenameFilter filter = new FooFilenameFilter();
@@ -463,6 +494,7 @@ public class GridFileTest extends SingleCacheManagerTest {
             asSet("/myDir/foo1.txt", "/myDir/foo2.txt", "/myDir/fooDir"));
    }
 
+   @Test
    public void testListFilesWithFileFilter() throws Exception {
       File dir = createDirWithFiles();
       File[] files = dir.listFiles(new FooFileFilter());
@@ -471,6 +503,7 @@ public class GridFileTest extends SingleCacheManagerTest {
             asSet("/myDir/foo1.txt", "/myDir/foo2.txt", "/myDir/fooDir"));
    }
 
+   @Test
    public void testRootDir() throws Exception {
       File rootDir = fs.getFile("/");
       assertTrue(rootDir.exists());
@@ -483,6 +516,7 @@ public class GridFileTest extends SingleCacheManagerTest {
       assertEquals("foo.txt", filenames[0]);
    }
 
+   @Test
    public void testReadableChannel() throws Exception {
       String content = "This is the content of channelTest.txt";
       writeToFile("/channelTest.txt", content, 10);
@@ -500,6 +534,7 @@ public class GridFileTest extends SingleCacheManagerTest {
       assertFalse(channel.isOpen());
    }
 
+   @Test
    public void testReadableChannelPosition() throws Exception {
       writeToFile("/position.txt", "0123456789", 3);
 
@@ -521,6 +556,7 @@ public class GridFileTest extends SingleCacheManagerTest {
       }
    }
 
+   @Test
    public void testWritableChannel() throws Exception {
       WritableGridFileChannel channel = fs.getWritableChannel("/channelTest.txt", false, 10);
       try {
@@ -533,6 +569,7 @@ public class GridFileTest extends SingleCacheManagerTest {
       assertEquals("This file spans multiple chunks.", getContents("/channelTest.txt"));
    }
 
+   @Test
    public void testWritableChannelAppend() throws Exception {
       writeToFile("/append.txt", "Initial text.", 3);
 
@@ -545,6 +582,7 @@ public class GridFileTest extends SingleCacheManagerTest {
       assertEquals("Initial text.Appended text.", getContents("/append.txt"));
    }
 
+   @Test
    public void testReadLoop() throws Exception {
       try (WritableGridFileChannel wgfc = fs.getWritableChannel("/readTest.txt", false, 100)) {
          assertTrue(wgfc.isOpen());
@@ -555,12 +593,14 @@ public class GridFileTest extends SingleCacheManagerTest {
       }
    }
 
+   @Test
    public void testGetAbsolutePath() throws IOException {
       assertEquals("/file.txt", fs.getFile("/file.txt").getAbsolutePath());
       assertEquals("/file.txt", fs.getFile("file.txt").getAbsolutePath());
       assertEquals("/dir/file.txt", fs.getFile("dir/file.txt").getAbsolutePath());
    }
 
+   @Test
    public void testGetAbsoluteFile() throws IOException {
       assertInstanceOf(GridFile.class, fs.getFile("file.txt").getAbsoluteFile());
       assertEquals("/file.txt", fs.getFile("/file.txt").getAbsoluteFile().getPath());
@@ -568,16 +608,18 @@ public class GridFileTest extends SingleCacheManagerTest {
       assertEquals("/dir/file.txt", fs.getFile("dir/file.txt").getAbsoluteFile().getPath());
    }
 
+   @Test
    public void testIsAbsolute() throws IOException {
       assertTrue(fs.getFile("/file.txt").isAbsolute());
       assertFalse(fs.getFile("file.txt").isAbsolute());
    }
 
-   @Test(expectedExceptions = UnsupportedOperationException.class)
+   @Test
    public void testRenameTo(){
-      fs.getFile("file.txt").renameTo(null);
+      assertThrows(UnsupportedOperationException.class, () -> fs.getFile("file.txt").renameTo(null));
    }
 
+   @Test
    public void testLeadingSeparatorIsOptional() throws IOException {
       File gridFile = fs.getFile("file.txt");
       assertTrue(gridFile.createNewFile());
@@ -593,6 +635,7 @@ public class GridFileTest extends SingleCacheManagerTest {
       assertTrue(fs.getFile("/dir").exists());
    }
 
+   @Test
    public void testGetName() throws IOException {
       assertEquals("", fs.getFile("").getName());
       assertEquals("", fs.getFile("/").getName());
@@ -603,6 +646,7 @@ public class GridFileTest extends SingleCacheManagerTest {
       assertEquals("file.txt", fs.getFile("dir/subdir/file.txt").getName());
    }
 
+   @Test
    public void testEquals() throws Exception {
       assertNotEquals(null, fs.getFile(""));
       assertEquals(fs.getFile(""), fs.getFile(""));
@@ -613,6 +657,7 @@ public class GridFileTest extends SingleCacheManagerTest {
       assertNotEquals(fs.getFile("/foo.txt"), new File("/foo.txt"));
    }
 
+   @Test
    public void testCanRead() throws Exception {
       File gridFile = fs.getFile("file.txt");
       assertTrue(gridFile.createNewFile());
@@ -620,6 +665,7 @@ public class GridFileTest extends SingleCacheManagerTest {
       assertFalse(fs.getFile("nonsuch.txt").canRead());
    }
 
+   @Test
    public void testCanWrite() throws Exception {
       File gridFile = fs.getFile("file.txt");
       assertTrue(gridFile.createNewFile());
@@ -627,82 +673,84 @@ public class GridFileTest extends SingleCacheManagerTest {
       assertFalse(fs.getFile("nonsuch.txt").canWrite());
    }
 
+   @Test
    public void testIsHidden(){
       assertFalse(fs.getFile("nonsuch.txt").isHidden());
    }
 
+   @Test
    public void testCanExecute(){
       assertFalse(fs.getFile("nonsuch.txt").isHidden());
    }
 
-   @Test(expectedExceptions = UnsupportedOperationException.class)
+   @Test
    public void testGetCanonicalPath() throws IOException {
-      fs.getFile("nonsuch.txt").getCanonicalPath();
+      assertThrows(UnsupportedOperationException.class, () -> fs.getFile("nonsuch.txt").getCanonicalPath());
    }
 
-   @Test(expectedExceptions = UnsupportedOperationException.class)
+   @Test
    public void testGetCanonicalFile() throws IOException {
-      fs.getFile("nonsuch.txt").getCanonicalFile();
+      assertThrows(UnsupportedOperationException.class, () -> fs.getFile("nonsuch.txt").getCanonicalFile());
    }
 
-   @Test(expectedExceptions = UnsupportedOperationException.class)
+   @Test
    public void testToURL() throws MalformedURLException {
-      fs.getFile("nonsuch.txt").toURL();
+      assertThrows(UnsupportedOperationException.class, () -> fs.getFile("nonsuch.txt").toURL());
    }
 
-   @Test(expectedExceptions = UnsupportedOperationException.class)
+   @Test
    public void testToURI() {
-      fs.getFile("nonsuch.txt").toURI();
+      assertThrows(UnsupportedOperationException.class, () -> fs.getFile("nonsuch.txt").toURI());
    }
 
-   @Test(expectedExceptions = UnsupportedOperationException.class)
+   @Test
    public void testSetReadOnly() {
-      fs.getFile("nonsuch.txt").setReadOnly();
+      assertThrows(UnsupportedOperationException.class, () -> fs.getFile("nonsuch.txt").setReadOnly());
    }
 
-   @Test(expectedExceptions = UnsupportedOperationException.class)
+   @Test
    public void testSetWritable() {
-      fs.getFile("nonsuch.txt").setWritable(true);
+      assertThrows(UnsupportedOperationException.class, () -> fs.getFile("nonsuch.txt").setWritable(true));
    }
 
-   @Test(expectedExceptions = UnsupportedOperationException.class)
+   @Test
    public void testSetWritable2() {
-      fs.getFile("nonsuch.txt").setWritable(true, true);
+      assertThrows(UnsupportedOperationException.class, () -> fs.getFile("nonsuch.txt").setWritable(true, true));
    }
 
-   @Test(expectedExceptions = UnsupportedOperationException.class)
+   @Test
    public void testSetReadable() {
-      fs.getFile("nonsuch.txt").setReadable(true);
+      assertThrows(UnsupportedOperationException.class, () -> fs.getFile("nonsuch.txt").setReadable(true));
    }
 
-   @Test(expectedExceptions = UnsupportedOperationException.class)
+   @Test
    public void testSetReadable2() {
-      fs.getFile("nonsuch.txt").setReadable(true, true);
+      assertThrows(UnsupportedOperationException.class, () -> fs.getFile("nonsuch.txt").setReadable(true, true));
    }
 
-   @Test(expectedExceptions = UnsupportedOperationException.class)
+   @Test
    public void testSetExecutable() {
-      fs.getFile("nonsuch.txt").setExecutable(true);
+      assertThrows(UnsupportedOperationException.class, () -> fs.getFile("nonsuch.txt").setExecutable(true));
    }
 
-   @Test(expectedExceptions = UnsupportedOperationException.class)
+   @Test
    public void testSetExecutable2() {
-      fs.getFile("nonsuch.txt").setExecutable(true,  true);
+      assertThrows(UnsupportedOperationException.class, () -> fs.getFile("nonsuch.txt").setExecutable(true,  true));
    }
 
-   @Test(expectedExceptions = UnsupportedOperationException.class)
+   @Test
    public void testGetTotalSpace() {
-      fs.getFile("nonsuch.txt").getTotalSpace();
+      assertThrows(UnsupportedOperationException.class, () -> fs.getFile("nonsuch.txt").getTotalSpace());
    }
 
-   @Test(expectedExceptions = UnsupportedOperationException.class)
+   @Test
    public void testGetFreeSpace() {
-      fs.getFile("nonsuch.txt").getFreeSpace();
+      assertThrows(UnsupportedOperationException.class, () -> fs.getFile("nonsuch.txt").getFreeSpace());
    }
 
-   @Test(expectedExceptions = UnsupportedOperationException.class)
+   @Test
    public void testGetUsableSpace() {
-      fs.getFile("nonsuch.txt").getUsableSpace();
+      assertThrows(UnsupportedOperationException.class, () -> fs.getFile("nonsuch.txt").getUsableSpace());
    }
 
    private String getStringFromChannel(ReadableByteChannel channel, int length) throws IOException {
